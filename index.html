@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f6">
+  <title>Trailguard — Live safety dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Trailguard home">
+        <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 27 8v7.7c0 6.3-4.2 10.6-11 13.2C9.2 26.3 5 22 5 15.7V8l11-4.5Z"/><path d="m11.5 16.1 3.1 3.1 6.2-7"/></svg></span>
+        <span><b>trailguard</b><small>SAFETY CONSOLE</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE <span>⌄</span></div>
+      <div class="workspace-card"><span class="workspace-icon">FC</span><span><b>Future Corporation</b><small>Personal workspace</small></span><i></i></div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <p class="nav-caption">MONITOR</p>
+        <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span>Overview</a>
+        <a class="nav-link" href="#map-panel"><span class="nav-icon">⌖</span>Live map <span class="nav-count" id="navDeviceCount">1</span></a>
+        <a class="nav-link" href="#events-panel"><span class="nav-icon">◷</span>Incident history</a>
+        <p class="nav-caption nav-caption-spaced">MANAGE</p>
+        <button class="nav-link" id="openConnection"><span class="nav-icon">⌁</span>Device connection</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><span class="help-icon">?</span><b>Need a hand?</b><p>Set up your tracker to start seeing live location and alerts.</p><button id="helpConnect">Configure device <span>↗</span></button></div>
+        <div class="profile"><div class="avatar">T</div><span><b>Tousif</b><small>Owner</small></span><button aria-label="Profile menu">•••</button></div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="overview">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 27 8v7.7c0 6.3-4.2 10.6-11 13.2C9.2 26.3 5 22 5 15.7V8l11-4.5Z"/><path d="m11.5 16.1 3.1 3.1 6.2-7"/></svg></span><b>trailguard</b></div>
+        <div class="breadcrumb">Workspace <span>/</span> <b>Overview</b></div>
+        <div class="top-actions"><span class="local-badge"><span></span> LOCAL PREVIEW</span><button class="icon-button" title="Help">?</button><button class="avatar small-avatar" title="Profile">T</button></div>
+      </header>
+
+      <section class="page-heading">
+        <div><div class="eyebrow"><span class="eyebrow-dot"></span>MONDAY, DECEMBER 1</div><h1>Good evening, Tousif <span class="wave">✳</span></h1><p>Here’s what’s happening with your safety device.</p></div>
+        <button class="primary-button" id="connectButton"><span class="button-wifi">⌁</span> Connect device</button>
+      </section>
+
+      <section class="status-banner" id="connectionBanner">
+        <div class="banner-icon">⌁</div><div class="banner-copy"><b id="bannerTitle">Dashboard is not connected</b><span id="bannerDescription">Connect this dashboard to your MQTT broker. Tracker readings will appear after the ESP32 publishes them.</span></div>
+        <button id="bannerConnect">Set up connection <span>→</span></button>
+      </section>
+
+      <section class="metric-grid" aria-label="Current tracker status">
+        <article class="metric-card device-card"><div class="metric-top"><span>TRACKER STATUS</span><span class="status-pill offline" id="deviceStatus"><i></i> Offline</span></div><div class="device-row"><div class="device-illustration"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="32" height="34" rx="10"/><path d="M19 17h10M19 23h10M19 29h5"/><circle cx="33" cy="31" r="2"/></svg></div><div><h2 id="deviceName">Bag tracker</h2><p id="deviceSubtext">Waiting for an MQTT message</p></div></div><div class="metric-foot"><span>LAST UPDATE</span><b id="lastUpdate">—</b></div></article>
+        <article class="metric-card"><div class="metric-top"><span>GPS FIX</span><span class="metric-symbol gps-symbol">⌖</span></div><div class="metric-value" id="gpsFix">No fix</div><p class="metric-note" id="gpsNote">Waiting for GPS data</p><div class="metric-foot"><span>SATELLITES</span><b id="satelliteCount">—</b></div></article>
+        <article class="metric-card"><div class="metric-top"><span>LAST KNOWN LOCATION</span><span class="metric-symbol location-symbol">↗</span></div><div class="metric-value coordinates" id="coordValue">—</div><p class="metric-note" id="coordAge">Exact coordinates appear when GPS data arrives</p><div class="metric-foot"><span>ACCURACY</span><b id="accuracyValue">—</b></div></article>
+        <article class="metric-card alert-metric"><div class="metric-top"><span>ACCIDENT ALERTS</span><span class="metric-symbol alert-symbol">!</span></div><div class="metric-value" id="alertCount">0</div><p class="metric-note">Events received in this session</p><div class="metric-foot"><span>LATEST EVENT</span><b id="latestEventTime">—</b></div></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel map-panel" id="map-panel">
+          <div class="panel-header"><div><div class="panel-title-row"><h2>Live location</h2><span class="live-indicator" id="liveIndicator"><i></i> WAITING</span></div><p id="mapCaption">Your tracker’s latest GPS position will appear here.</p></div><button class="map-control" id="recenterButton" title="Center map on tracker">◎</button></div>
+          <div class="map-wrap"><div id="map" aria-label="Map showing tracker location"></div><div class="map-legend"><span class="legend-dot"></span><span>Bag tracker</span><b id="mapState">Awaiting location</b></div><div class="map-credit">© OpenStreetMap contributors</div></div>
+          <div class="location-strip"><div class="location-pin">⌖</div><div><span>COORDINATES</span><b id="mapCoordinates">Waiting for GPS fix</b></div><button id="copyCoordinates" disabled>Copy</button></div>
+        </article>
+
+        <article class="panel events-panel" id="events-panel">
+          <div class="panel-header"><div><div class="panel-title-row"><h2>Live incident feed</h2><span class="event-count" id="eventCountBadge">0</span></div><p>Accident events from your device</p></div><button class="text-button" id="clearEvents">Clear</button></div>
+          <div class="event-list" id="eventList"><div class="empty-state"><div class="empty-icon">✓</div><b>All quiet</b><p>When an accident alert arrives, it’ll show up here with the latest available location.</p></div></div>
+          <div class="feed-footer"><span class="feed-pulse"></span><span id="feedStatus">Listening for device events</span><span class="feed-live">LIVE</span></div>
+        </article>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel device-details"><div class="panel-header compact-header"><div><h2>Device details</h2><p>Live telemetry from the tracker</p></div><span class="details-tag" id="detailConnection">DISCONNECTED</span></div><div class="detail-table"><div><span>DEVICE ID</span><b id="detailDeviceId">Not configured</b></div><div><span>GPS COORDINATES</span><b id="detailCoords">—</b></div><div><span>GPS SATELLITES</span><b id="detailSatellites">—</b></div><div><span>MOTION</span><b id="detailMotion">No recent event</b></div></div></article>
+        <article class="safety-note"><div class="safety-note-icon">✳</div><div><b>Prototype safety note</b><p>This dashboard displays device messages; it cannot confirm an emergency. Test detection and alert delivery before relying on it for anyone’s safety.</p></div></article>
+      </section>
+      <footer class="page-footer"><span>TRAILGUARD <i>•</i> LOCAL DEVELOPMENT</span><span>Location updates only when your tracker has a valid GPS fix.</span></footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="connectionModal" hidden>
+    <section class="connection-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="closeModal" aria-label="Close">×</button>
+      <div class="modal-kicker"><span>⌁</span> DEVICE SETUP</div>
+      <h2 id="modalTitle">Connect your tracker</h2>
+      <p class="modal-intro">Connect this browser to your MQTT broker over secure WebSockets. Your broker credentials stay in this tab and are not saved.</p>
+      <form id="connectionForm">
+        <label>Secure WebSocket URL <input id="brokerUrl" type="url" placeholder="wss://your-broker.example.com:8884/mqtt" required></label>
+        <div class="form-row"><label>Username <input id="brokerUser" autocomplete="username" placeholder="MQTT username"></label><label>Password <input id="brokerPassword" type="password" autocomplete="current-password" placeholder="MQTT password"></label></div>
+        <label>Device ID <input id="deviceIdInput" placeholder="bag-tracker-01" required></label>
+        <div class="form-row"><label>Status topic <input id="statusTopic" required></label><label>Event topic <input id="eventTopic" required></label></div>
+        <div class="connection-help"><b>Expected message fields</b><span>JSON with <code>lat</code>, <code>lng</code>, optional <code>satellites</code>, <code>accuracy</code>, and event fields such as <code>state: "accident"</code> or <code>event: "accident"</code>.</span></div>
+        <div class="form-error" id="formError" role="alert"></div>
+        <div class="modal-actions"><button type="button" class="secondary-button" id="cancelConnect">Cancel</button><button type="submit" class="primary-button" id="submitConnect">Connect to broker <span>→</span></button></div>
+      </form>
+      <p class="privacy-note">For local prototyping. For a public website, route MQTT through a backend instead of exposing broker credentials to browsers.</p>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

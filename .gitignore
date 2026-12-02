@@ -1,0 +1,9 @@
+# Local device credentials and environment configuration
+**/secrets.h
+.env
+.env.*
+!.env.example
+
+# Local tooling and operating-system files
+.vercel
+.DS_Store
