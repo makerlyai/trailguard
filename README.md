@@ -50,4 +50,4 @@ For local prototyping, a browser can connect directly to MQTT over WebSockets. T
 
 ## Email and Telegram notifications
 
-The Supabase Edge Function `tracker-notify` is deployed to the connected project. Setup steps, required secrets, email provider setup, Telegram token rotation, and the ESP32 request format are documented in [supabase/functions/tracker-notify/SETUP.md](supabase/functions/tracker-notify/SETUP.md). The firmware sends location notices every 15 minutes and sends confirmed SOS/accident notifications after the five-second cancellation window. The updated Edge Function source must be redeployed to enable SOS emails and Telegram messages.
+The Supabase Edge Function `tracker-notify` is deployed to the connected project and accepts confirmed SOS notifications. Setup steps, required secrets, email provider setup, Telegram token rotation, and the ESP32 request format are documented in [supabase/functions/tracker-notify/SETUP.md](supabase/functions/tracker-notify/SETUP.md). The firmware sends location notices every 15 minutes and sends confirmed SOS/accident notifications after the five-second cancellation window.
