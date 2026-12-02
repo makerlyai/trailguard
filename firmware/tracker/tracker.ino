@@ -20,6 +20,7 @@ static const int GPS_RX_PIN = 16; // ESP32 RX2 <- GPS TX
 static const int GPS_TX_PIN = 17; // ESP32 TX2 -> GPS RX (optional)
 static const int I2C_SDA_PIN = 21;
 static const int I2C_SCL_PIN = 22;
+static const int SOS_BUTTON_PIN = 25; // momentary button from GPIO to GND
 static const char SUPABASE_FUNCTION_URL[] = "https://dqipvphsetrglhvqplgz.supabase.co/functions/v1/tracker-notify";
 
 static const unsigned long SAMPLE_INTERVAL_MS = 50;
@@ -29,6 +30,8 @@ static const unsigned long WIFI_RETRY_INTERVAL_MS = 10000;
 static const unsigned long MQTT_RETRY_INTERVAL_MS = 5000;
 static const unsigned long FREE_FALL_WINDOW_MS = 1000;
 static const unsigned long ALERT_COOLDOWN_MS = 10000;
+static const unsigned long ALERT_CONFIRM_WINDOW_MS = 5000;
+static const unsigned long SOS_BUTTON_DEBOUNCE_MS = 40;
 static const float FREE_FALL_G = 0.5f;
 static const float IMPACT_G = 2.5f;
 static const float STRONG_IMPACT_G = 4.0f;
@@ -63,6 +66,16 @@ unsigned long freeFallMs = 0;
 float latestAccelG = 1.0f;
 float latestGyroDps = 0.0f;
 bool mpuReady = false;
+
+enum class PendingAlertType : uint8_t { NONE, ACCIDENT, SOS };
+PendingAlertType pendingAlertType = PendingAlertType::NONE;
+unsigned long pendingAlertStartedMs = 0;
+uint8_t pendingCancelPresses = 0;
+float pendingAccelG = 0.0f;
+float pendingGyroDps = 0.0f;
+bool lastRawButtonState = HIGH;
+bool stableButtonState = HIGH;
+unsigned long buttonStateChangedMs = 0;
 
 String utcTimestamp() {
   const time_t now = time(nullptr);
@@ -138,6 +151,14 @@ bool postNotification(const char *type, bool hasFix, float accelG = 0.0f, float 
     snprintf(payload, sizeof(payload),
       "{\"type\":\"accident\",\"deviceId\":\"%s\",\"accelG\":%.2f,\"gyroDps\":%.1f,\"timestamp\":\"%s\"}",
       DEVICE_ID, accelG, gyroDps, timestamp.c_str());
+  } else if (strcmp(type, "sos") == 0 && hasFix) {
+    snprintf(payload, sizeof(payload),
+      "{\"type\":\"sos\",\"event\":\"sos_alert\",\"deviceId\":\"%s\",\"lat\":%.6f,\"lng\":%.6f,\"satellites\":%lu,\"timestamp\":\"%s\"}",
+      DEVICE_ID, lat, lng, (unsigned long)sats, timestamp.c_str());
+  } else if (strcmp(type, "sos") == 0) {
+    snprintf(payload, sizeof(payload),
+      "{\"type\":\"sos\",\"event\":\"sos_alert\",\"deviceId\":\"%s\",\"timestamp\":\"%s\"}",
+      DEVICE_ID, timestamp.c_str());
   } else {
     snprintf(payload, sizeof(payload),
       "{\"type\":\"location\",\"deviceId\":\"%s\",\"lat\":%.6f,\"lng\":%.6f,\"satellites\":%lu,\"timestamp\":\"%s\"}",
@@ -176,13 +197,118 @@ void publishAccident(float accelG, float gyroDps) {
   }
   if (mqtt.connected()) {
     if (mqtt.publish(EVENT_TOPIC, payload, false)) {
-      Serial.println("[ALERT] Possible accident event published to MQTT.");
+      Serial.println("[ALERT] Confirmed accident event published to MQTT.");
     } else {
       Serial.println("[ALERT] MQTT event publish failed.");
     }
   }
   const bool hasRecentFix = gps.location.isValid() && gps.location.age() < 60000;
   postNotification("accident", hasRecentFix, accelG, gyroDps);
+}
+
+void publishSos() {
+  char payload[256];
+  const String timestamp = utcTimestamp();
+  const bool hasFix = gps.location.isValid() && gps.location.age() < 60000;
+  const double lat = hasFix ? gps.location.lat() : 0.0;
+  const double lng = hasFix ? gps.location.lng() : 0.0;
+  const uint32_t sats = gps.satellites.isValid() ? gps.satellites.value() : 0;
+  if (hasFix) {
+    snprintf(payload, sizeof(payload),
+      "{\"deviceId\":\"%s\",\"event\":\"sos_alert\",\"type\":\"sos\",\"lat\":%.6f,\"lng\":%.6f,\"satellites\":%lu,\"timestamp\":\"%s\"}",
+      DEVICE_ID, lat, lng, (unsigned long)sats, timestamp.c_str());
+  } else {
+    snprintf(payload, sizeof(payload),
+      "{\"deviceId\":\"%s\",\"event\":\"sos_alert\",\"type\":\"sos\",\"timestamp\":\"%s\"}",
+      DEVICE_ID, timestamp.c_str());
+  }
+
+  if (mqtt.connected()) {
+    if (mqtt.publish(EVENT_TOPIC, payload, false)) {
+      Serial.println("[ALERT] Confirmed SOS event published to MQTT.");
+    } else {
+      Serial.println("[ALERT] SOS MQTT event publish failed.");
+    }
+  }
+  postNotification("sos", hasFix);
+}
+
+void startPendingAlert(PendingAlertType type, float accelG = 0.0f, float gyroDps = 0.0f) {
+  pendingAlertType = type;
+  pendingAlertStartedMs = millis();
+  pendingCancelPresses = (type == PendingAlertType::SOS) ? 1 : 0;
+  pendingAccelG = accelG;
+  pendingGyroDps = gyroDps;
+  if (type == PendingAlertType::SOS) {
+    Serial.println("[SOS] Pending. Press the button 3 times total within 5 seconds to cancel.");
+  } else {
+    Serial.println("[ALERT] Accident pending. Press the SOS button 3 times within 5 seconds to cancel.");
+  }
+}
+
+void cancelPendingAlert() {
+  if (pendingAlertType == PendingAlertType::SOS) {
+    Serial.println("[SOS] Cancelled by three button presses.");
+  } else if (pendingAlertType == PendingAlertType::ACCIDENT) {
+    Serial.println("[ALERT] Accident alert cancelled by three button presses.");
+  }
+  pendingAlertType = PendingAlertType::NONE;
+  pendingAlertStartedMs = 0;
+  pendingCancelPresses = 0;
+}
+
+void confirmPendingAlert() {
+  const PendingAlertType confirmedType = pendingAlertType;
+  const float accelG = pendingAccelG;
+  const float gyroDps = pendingGyroDps;
+  pendingAlertType = PendingAlertType::NONE;
+  pendingAlertStartedMs = 0;
+  pendingCancelPresses = 0;
+
+  if (confirmedType == PendingAlertType::SOS) {
+    Serial.println("[SOS] Confirmed after the 5-second cancellation window.");
+    publishSos();
+  } else if (confirmedType == PendingAlertType::ACCIDENT) {
+    Serial.println("[ALERT] Accident confirmed after the 5-second cancellation window.");
+    publishAccident(accelG, gyroDps);
+  }
+}
+
+void handleSosButtonPress() {
+  if (pendingAlertType != PendingAlertType::NONE &&
+      millis() - pendingAlertStartedMs > ALERT_CONFIRM_WINDOW_MS) {
+    confirmPendingAlert();
+  }
+
+  if (pendingAlertType == PendingAlertType::NONE) {
+    startPendingAlert(PendingAlertType::SOS);
+    return;
+  }
+
+  pendingCancelPresses++;
+  Serial.printf("[ALERT] Cancel press %u of 3.\n", pendingCancelPresses);
+  if (pendingCancelPresses >= 3) cancelPendingAlert();
+}
+
+void readSosButton() {
+  const bool rawState = digitalRead(SOS_BUTTON_PIN);
+  if (rawState != lastRawButtonState) {
+    lastRawButtonState = rawState;
+    buttonStateChangedMs = millis();
+  }
+
+  if (millis() - buttonStateChangedMs >= SOS_BUTTON_DEBOUNCE_MS &&
+      rawState != stableButtonState) {
+    stableButtonState = rawState;
+    if (stableButtonState == LOW) handleSosButtonPress();
+  }
+}
+
+void processPendingAlert() {
+  if (pendingAlertType != PendingAlertType::NONE &&
+      millis() - pendingAlertStartedMs >= ALERT_CONFIRM_WINDOW_MS) {
+    confirmPendingAlert();
+  }
 }
 
 void readMotionAndDetect() {
@@ -201,16 +327,21 @@ void readMotionAndDetect() {
   const bool strongImpactWithRotation = latestAccelG > STRONG_IMPACT_G && latestGyroDps > ROTATION_DPS;
   const bool cooldownDone = lastAlertMs == 0 || millis() - lastAlertMs >= ALERT_COOLDOWN_MS;
 
-  if ((impactAfterFreeFall || strongImpactWithRotation) && cooldownDone) {
+  if ((impactAfterFreeFall || strongImpactWithRotation) && cooldownDone &&
+      pendingAlertType == PendingAlertType::NONE) {
     lastAlertMs = millis();
     freeFallMs = 0;
     Serial.printf("[ALERT] Possible accident: %.2f g, %.1f deg/s\n", latestAccelG, latestGyroDps);
-    publishAccident(latestAccelG, latestGyroDps);
+    startPendingAlert(PendingAlertType::ACCIDENT, latestAccelG, latestGyroDps);
   }
 }
 
 void setup() {
   Serial.begin(115200);
+  pinMode(SOS_BUTTON_PIN, INPUT_PULLUP);
+  lastRawButtonState = digitalRead(SOS_BUTTON_PIN);
+  stableButtonState = lastRawButtonState;
+  buttonStateChangedMs = millis();
   GPS_SERIAL.begin(9600, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
 
@@ -245,6 +376,8 @@ void loop() {
   }
 
   readMotionAndDetect();
+  readSosButton();
+  processPendingAlert();
 
   if (millis() - lastLocationMs >= LOCATION_INTERVAL_MS) {
     lastLocationMs = millis();

@@ -6,7 +6,7 @@ The `tracker-notify` Edge Function is deployed in Supabase project `dqipvphsetrg
 https://dqipvphsetrglhvqplgz.supabase.co/functions/v1/tracker-notify
 ```
 
-The function accepts authenticated-by-device JSON POSTs only. It does not store coordinates in a database; it forwards each accepted notification to Resend and, when a Telegram bot token is configured, to Telegram. The ESP32 sends location notices no more often than once every 15 minutes and sends accident notices immediately.
+The function accepts authenticated-by-device JSON POSTs only. It does not store coordinates in a database; it forwards each accepted notification to Resend and, when a Telegram bot token is configured, to Telegram. The ESP32 sends location notices no more often than once every 15 minutes. Confirmed accident and SOS notices are sent after their five-second cancellation window.
 
 ## Configure Supabase secrets
 
@@ -71,4 +71,17 @@ Accident body:
 }
 ```
 
-The function's JWT verification is disabled because the ESP32 does not have a Supabase user JWT. The function checks `x-device-key` itself and rejects requests if the key is missing or incorrect. Keep that key out of the web page, source control, and chat. The firmware in `../../firmware/tracker/` now posts location and accident notifications over verified HTTPS.
+SOS body:
+
+```json
+{
+  "type": "sos",
+  "deviceId": "bag-tracker-01",
+  "lat": 22.802993,
+  "lng": 86.204853,
+  "satellites": 4,
+  "timestamp": "2026-12-02T12:32:00Z"
+}
+```
+
+The function's JWT verification is disabled because the ESP32 does not have a Supabase user JWT. The function checks `x-device-key` itself and rejects requests if the key is missing or incorrect. Keep that key out of the web page, source control, and chat. The firmware in `../../firmware/tracker/` posts location, confirmed accident, and confirmed SOS notifications over verified HTTPS.

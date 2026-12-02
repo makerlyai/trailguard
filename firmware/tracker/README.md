@@ -18,8 +18,9 @@ This sketch connects the ESP32 DevKit to the EMQX Cloud broker over MQTT/TLS and
 | GPS GND / VCC | GND / module-supported supply |
 | MPU6500 SDA / SCL | GPIO 21 / GPIO 22 |
 | MPU6500 GND / VCC | GND / module-supported supply |
+| Momentary SOS button | GPIO 25 to GND |
 
-The MPU is expected at I2C address `0x68`. Power the GPS and MPU according to the breakout-board labels and use a common ground.
+The MPU is expected at I2C address `0x68`. Wire a momentary push button between GPIO 25 and GND; firmware uses the ESP32 internal pull-up. Power the GPS and MPU according to the breakout-board labels and use a common ground.
 
 ## MQTT topics
 
@@ -29,7 +30,7 @@ The MPU is expected at I2C address `0x68`. Power the GPS and MPU according to th
 - Telemetry: `trailguard/bag-tracker-01/telemetry`
 - Events: `trailguard/bag-tracker-01/events`
 
-The sketch publishes a location message every 2 seconds when GPS has a recent valid fix. The dashboard should then show coordinates and satellites. Motion events publish to the separate events topic. It also sends an email location update through Supabase every 15 minutes and an accident notification immediately. EMQX TLS uses the CA certificate in `emqxcloud_ca.h`; the Supabase HTTPS client validates certificates using the ESP32 built-in CA bundle.
+The sketch publishes a location message every 2 seconds when GPS has a recent valid fix. The dashboard should then show coordinates and satellites. Press the SOS button once to begin a 5-second countdown; press it three times total within that window to cancel a false start. Accident detection uses the same 5-second window, during which three button presses cancel the pending accident alert. Confirmed SOS and accident events publish to MQTT and send notifications through Supabase. Location emails are limited to once every 15 minutes. EMQX TLS uses the CA certificate in `emqxcloud_ca.h`; the Supabase HTTPS client validates certificates using the ESP32 built-in CA bundle.
 
 ## Notification status
 

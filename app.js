@@ -100,19 +100,21 @@
     return true;
   }
 
-  function isAccident(data, topic) {
+  function isAlert(data, topic) {
     const text = [
       topic,
       valueAt(data, ['event', 'type', 'state', 'alert', 'message', 'status'])
     ].filter(Boolean).join(' ').toLowerCase();
-    return /accident|crash|impact|fall_detected|possible.?fall|emergency/.test(text);
+    return /accident|crash|impact|fall_detected|possible.?fall|emergency|sos|panic/.test(text);
   }
 
-  function addAccident(data) {
+  function addAlert(data) {
     const rawTime = valueAt(data, ['timestamp', 'time', 'createdAt', 'eventTime']);
     const eventDate = rawTime ? new Date(rawTime) : new Date();
     const happenedAt = Number.isNaN(eventDate.getTime()) ? new Date() : eventDate;
-    const message = valueAt(data, ['message', 'description', 'event', 'type', 'state']) || 'Possible accident detected';
+    const alertTypeText = String(valueAt(data, ['event', 'type', 'state', 'alert']) || '');
+    const isSos = /sos|panic/i.test(alertTypeText);
+    const message = valueAt(data, ['message', 'description']) || (isSos ? 'SOS panic alert' : 'Possible accident detected');
     const accel = valueAt(data, ['accelG', 'impactG', 'impact', 'acceleration']);
     const gyro = valueAt(data, ['gyroDps', 'rotationDps', 'rotation']);
     const id = valueAt(data, ['eventId', 'requestId', 'id']) || `${happenedAt.getTime()}-${eventItems.length}`;
@@ -123,16 +125,16 @@
     renderEvents();
     $('alertCount').textContent = String(eventItems.length);
     $('latestEventTime').textContent = happenedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    $('detailMotion').textContent = [accel !== undefined ? `${accel} g` : '', gyro !== undefined ? `${gyro}°/s` : 'Possible impact'].filter(Boolean).join(' · ');
+    $('detailMotion').textContent = isSos ? 'SOS requested' : [accel !== undefined ? `${accel} g` : '', gyro !== undefined ? `${gyro}°/s` : 'Possible impact'].filter(Boolean).join(' · ');
 
     const lat = Number(valueAt(data, ['lat', 'latitude', 'location.lat', 'gps.lat']));
     const lng = Number(valueAt(data, ['lng', 'lon', 'longitude', 'location.lng', 'gps.lng']));
     if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
       const marker = L.marker([lat, lng], { icon: incidentIcon }).addTo(map);
-      marker.bindPopup(`<b>Possible accident</b><br>${lat.toFixed(6)}, ${lng.toFixed(6)}<br>${happenedAt.toLocaleString()}`);
+      marker.bindPopup(`<b>${escapeHtml(isSos ? 'SOS panic alert' : 'Possible accident')}</b><br>${lat.toFixed(6)}, ${lng.toFixed(6)}<br>${happenedAt.toLocaleString()}`);
       incidentMarkers.push(marker);
     }
-    $('mapState').textContent = 'Accident event received';
+    $('mapState').textContent = isSos ? 'SOS alert received' : 'Accident event received';
   }
 
   function renderEvents() {
@@ -162,7 +164,7 @@
     hasTrackerMessage = true;
     setConnectionState('online');
     updateLocation(data);
-    if (isAccident(data, topic)) addAccident(data);
+    if (isAlert(data, topic)) addAlert(data);
   }
 
   function connect(config) {

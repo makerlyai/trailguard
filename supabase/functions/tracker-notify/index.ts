@@ -39,7 +39,7 @@ function messageText(payload: Record<string, unknown>, type: string): string {
     ? `https://maps.google.com/?q=${lat},${lng}`
     : "GPS fix unavailable";
   const lines = [
-    type === "accident" ? "POSSIBLE ACCIDENT ALERT" : "Tracker location update",
+    type === "sos" ? "SOS PANIC ALERT" : type === "accident" ? "POSSIBLE ACCIDENT ALERT" : "Tracker location update",
     `Device: ${String(payload.deviceId ?? "bag-tracker")}`,
     `Latitude: ${Number.isFinite(lat) ? lat.toFixed(6) : "unavailable"}`,
     `Longitude: ${Number.isFinite(lng) ? lng.toFixed(6) : "unavailable"}`,
@@ -49,7 +49,7 @@ function messageText(payload: Record<string, unknown>, type: string): string {
   if (payload.accelG !== undefined) lines.push(`Impact: ${payload.accelG} g`);
   if (payload.gyroDps !== undefined) lines.push(`Rotation: ${payload.gyroDps} degrees/s`);
   if (payload.timestamp !== undefined) lines.push(`Time: ${String(payload.timestamp)}`);
-  if (type === "accident" && payload.message) lines.push(`Details: ${String(payload.message)}`);
+  if (type !== "location" && payload.message) lines.push(`Details: ${String(payload.message)}`);
   return lines.join("\n");
 }
 
@@ -88,8 +88,10 @@ Deno.serve(async (req: Request) => {
 
   const expectedDevice = Deno.env.get("TRACKER_DEVICE_ID")!;
   if (payload.deviceId !== expectedDevice) return json({ error: "Unknown device" }, 403);
-  const type = payload.type === "accident" ? "accident" : payload.type === "location" ? "location" : "";
-  if (!type) return json({ error: "type must be location or accident" }, 400);
+  const type = payload.type === "accident" || payload.type === "sos"
+    ? payload.type
+    : payload.type === "location" ? "location" : "";
+  if (!type) return json({ error: "type must be location, accident, or sos" }, 400);
 
   const lat = Number(payload.lat);
   const lng = Number(payload.lng);
@@ -100,7 +102,9 @@ Deno.serve(async (req: Request) => {
   }
 
   const text = messageText(payload, type);
-  const title = type === "accident" ? "Possible accident detected" : "Tracker location update";
+  const title = type === "sos"
+    ? "SOS panic alert"
+    : type === "accident" ? "Possible accident detected" : "Tracker location update";
   const mapLink = hasCoords ? `https://maps.google.com/?q=${lat},${lng}` : "";
   const html = `<h2>${escapeHtml(title)}</h2><pre style="font:14px/1.6 sans-serif;white-space:pre-wrap">${escapeHtml(text)}</pre>${mapLink ? `<p><a href="${escapeHtml(mapLink)}">Open location in Google Maps</a></p>` : ""}`;
 

@@ -16,7 +16,7 @@ Then open [http://localhost:8000](http://localhost:8000). An internet connection
 
 Select **Connect device** and enter your MQTT broker's WebSocket URL, credentials, device ID, and status/event topics. The browser does not save the credentials. Use a broker WebSocket listener (`ws://` or `wss://`); an ESP32 TCP MQTT port such as 8883 is not a browser WebSocket URL.
 
-The ESP32 firmware is in [firmware/tracker](firmware/tracker/README.md). It publishes GPS JSON on the telemetry topic and accident JSON on the event topic. The page recognizes latitude/longitude as `lat`/`lng`, `latitude`/`longitude`, or nested `location.lat`/`location.lng`. It recognizes accident events when `event`, `type`, `state`, `alert`, or `message` contains `accident`, `crash`, `impact`, `fall_detected`, or `emergency`.
+The ESP32 firmware is in [firmware/tracker](firmware/tracker/README.md). It publishes GPS JSON on the telemetry topic and confirmed SOS/accident JSON on the event topic. Press the SOS button once to start a five-second window; three presses total in that window cancel it. A detected accident has the same five-second window, and three button presses cancel it. The dashboard displays confirmed SOS and accident events from the event topic.
 
 Example location message:
 
@@ -50,4 +50,4 @@ For local prototyping, a browser can connect directly to MQTT over WebSockets. T
 
 ## Email and Telegram notifications
 
-The Supabase Edge Function `tracker-notify` is deployed to the connected project. Setup steps, required secrets, email provider setup, Telegram token rotation, and the ESP32 request format are documented in [supabase/functions/tracker-notify/SETUP.md](supabase/functions/tracker-notify/SETUP.md). The firmware currently publishes to MQTT only; add the Supabase HTTPS call after configuring its secrets. Location notices are intended every 15 minutes and accident notices immediately.
+The Supabase Edge Function `tracker-notify` is deployed to the connected project. Setup steps, required secrets, email provider setup, Telegram token rotation, and the ESP32 request format are documented in [supabase/functions/tracker-notify/SETUP.md](supabase/functions/tracker-notify/SETUP.md). The firmware sends location notices every 15 minutes and sends confirmed SOS/accident notifications after the five-second cancellation window. The updated Edge Function source must be redeployed to enable SOS emails and Telegram messages.

@@ -55,7 +55,7 @@
         <article class="metric-card device-card"><div class="metric-top"><span>TRACKER STATUS</span><span class="status-pill offline" id="deviceStatus"><i></i> Offline</span></div><div class="device-row"><div class="device-illustration"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="32" height="34" rx="10"/><path d="M19 17h10M19 23h10M19 29h5"/><circle cx="33" cy="31" r="2"/></svg></div><div><h2 id="deviceName">Bag tracker</h2><p id="deviceSubtext">Waiting for an MQTT message</p></div></div><div class="metric-foot"><span>LAST UPDATE</span><b id="lastUpdate">—</b></div></article>
         <article class="metric-card"><div class="metric-top"><span>GPS FIX</span><span class="metric-symbol gps-symbol">⌖</span></div><div class="metric-value" id="gpsFix">No fix</div><p class="metric-note" id="gpsNote">Waiting for GPS data</p><div class="metric-foot"><span>SATELLITES</span><b id="satelliteCount">—</b></div></article>
         <article class="metric-card"><div class="metric-top"><span>LAST KNOWN LOCATION</span><span class="metric-symbol location-symbol">↗</span></div><div class="metric-value coordinates" id="coordValue">—</div><p class="metric-note" id="coordAge">Exact coordinates appear when GPS data arrives</p><div class="metric-foot"><span>ACCURACY</span><b id="accuracyValue">—</b></div></article>
-        <article class="metric-card alert-metric"><div class="metric-top"><span>ACCIDENT ALERTS</span><span class="metric-symbol alert-symbol">!</span></div><div class="metric-value" id="alertCount">0</div><p class="metric-note">Events received in this session</p><div class="metric-foot"><span>LATEST EVENT</span><b id="latestEventTime">—</b></div></article>
+        <article class="metric-card alert-metric"><div class="metric-top"><span>SOS &amp; ACCIDENT ALERTS</span><span class="metric-symbol alert-symbol">!</span></div><div class="metric-value" id="alertCount">0</div><p class="metric-note">Events received in this session</p><div class="metric-foot"><span>LATEST EVENT</span><b id="latestEventTime">—</b></div></article>
       </section>
 
       <section class="content-grid">
@@ -66,7 +66,7 @@
         </article>
 
         <article class="panel events-panel" id="events-panel">
-          <div class="panel-header"><div><div class="panel-title-row"><h2>Live incident feed</h2><span class="event-count" id="eventCountBadge">0</span></div><p>Accident events from your device</p></div><button class="text-button" id="clearEvents">Clear</button></div>
+          <div class="panel-header"><div><div class="panel-title-row"><h2>Live incident feed</h2><span class="event-count" id="eventCountBadge">0</span></div><p>SOS and accident alerts from your device</p></div><button class="text-button" id="clearEvents">Clear</button></div>
           <div class="event-list" id="eventList"><div class="empty-state"><div class="empty-icon">✓</div><b>All quiet</b><p>When an accident alert arrives, it’ll show up here with the latest available location.</p></div></div>
           <div class="feed-footer"><span class="feed-pulse"></span><span id="feedStatus">Listening for device events</span><span class="feed-live">LIVE</span></div>
         </article>
